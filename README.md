@@ -13,11 +13,14 @@ Real-time lower-third captions from a live audio feed, using Apple's on-device s
 
 Grab the latest **LiveCaptions.zip** from the [Releases](../../releases) page, unzip it, and drag **LiveCaptions** into Applications. Requires macOS 26.
 
-The app isn't signed by a registered Apple developer, so macOS blocks it the first time. Go to **System Settings › Privacy & Security** and click **Open Anyway**. If macOS says the app is "damaged", run this once in Terminal:
+The app isn't notarized by Apple, so macOS blocks it after download ("Apple could not verify…" or "damaged"). To fix that, move it to Applications and run these in Terminal:
 
 ```
-xattr -dr com.apple.quarantine /Applications/LiveCaptions.app
+xattr -cr /Applications/LiveCaptions.app
+codesign --force --deep --sign - /Applications/LiveCaptions.app
 ```
+
+You only need to do this once per Mac.
 
 ## Build from source
 
