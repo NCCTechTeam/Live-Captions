@@ -6,6 +6,8 @@ struct CaptionCue: Identifiable, Equatable {
     var start: Double   // seconds from when captioning started
     var end: Double
     var text: String
+    /// Start time of each word, when known from the speech engine (used to split captions).
+    var wordStarts: [Double] = []
 }
 
 /// A word (or word fragment) with its timing from the speech engine.
@@ -48,9 +50,14 @@ struct CaptionStyle {
 
 enum CueBuilder {
     /// Splits one finalized phrase into readable SRT cues, using word timings when available.
-    static func cues(from words: [TimedWord], fallbackStart: Double, fallbackEnd: Double, maxChars: Int) -> [CaptionCue] {
+    static func cues(from words: [TimedWord], fallbackStart: Double, fallbackEnd: Double, maxChars: Int,
+                     maxLines: Int = 2) -> [CaptionCue] {
         var result: [CaptionCue] = []
         var buffer: [TimedWord] = []
+        let width = max(10, maxChars / 2)
+        /// True if the text wraps to no more than `maxLines` lines.
+        func fits(_ text: String) -> Bool { lines(text, width: width).count <= maxLines }
+        func flat(_ text: String) -> String { text.replacingOccurrences(of: "\n", with: " ") }
 
         func flush() {
             let text = buffer.map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
@@ -58,13 +65,15 @@ enum CueBuilder {
             guard !text.isEmpty else { return }
             let start = buffer.compactMap(\.start).first ?? result.last?.end ?? fallbackStart
             let end = buffer.compactMap(\.end).last ?? fallbackEnd
-            result.append(CaptionCue(start: start, end: max(end, start + 0.8), text: wrap(text, width: maxChars / 2)))
+            var cue = CaptionCue(start: start, end: max(end, start + 0.8), text: wrap(text, width: maxChars / 2))
+            cue.wordStarts = wordStartTimes(buffer, fallback: start)
+            result.append(cue)
         }
 
         for word in words {
             let current = buffer.map(\.text).joined().trimmingCharacters(in: .whitespaces)
             let candidate = (current + word.text).trimmingCharacters(in: .whitespaces)
-            if candidate.count > maxChars && !current.isEmpty { flush() }
+            if !current.isEmpty && (candidate.count > maxChars || !fits(candidate)) { flush() }
             buffer.append(word)
             // Prefer breaking at sentence ends once the cue has some substance.
             let joined = buffer.map(\.text).joined().trimmingCharacters(in: .whitespaces)
@@ -72,21 +81,66 @@ enum CueBuilder {
         }
         flush()
 
-        // Never let a cue be a single word: fold it into the cue before (or after, if it's first).
+        // Never let a cue be a single word. Join it to the cue before (or after, if it's first) when
+        // that still fits in the line limit; otherwise borrow a word from that cue instead.
         var i = 0
         while i < result.count && result.count > 1 {
-            let plain = result[i].text.replacingOccurrences(of: "\n", with: " ")
+            let plain = flat(result[i].text)
             guard !plain.contains(" ") else { i += 1; continue }
             if i > 0 {
-                let prev = result[i - 1].text.replacingOccurrences(of: "\n", with: " ")
-                result[i - 1].text = wrap(prev + " " + plain, width: maxChars / 2)
-                result[i - 1].end = result[i].end
+                let prev = flat(result[i - 1].text)
+                if fits(prev + " " + plain) {
+                    result[i - 1].text = wrap(prev + " " + plain, width: width)
+                    result[i - 1].end = result[i].end
+                    result[i - 1].wordStarts += result[i].wordStarts
+                    result.remove(at: i)
+                    continue
+                }
+                var prevWords = prev.split(separator: " ").map(String.init)
+                if prevWords.count >= 3 {
+                    let moved = prevWords.removeLast()
+                    let aligned = result[i - 1].wordStarts.count == prevWords.count + 1
+                    result[i - 1].text = wrap(prevWords.joined(separator: " "), width: width)
+                    result[i].text = wrap(moved + " " + plain, width: width)
+                    if aligned, let t = result[i - 1].wordStarts.last {
+                        result[i - 1].wordStarts.removeLast()
+                        result[i - 1].end = t
+                        result[i].start = t
+                        result[i].wordStarts = [t] + result[i].wordStarts
+                    } else {
+                        result[i - 1].wordStarts = []
+                        result[i].wordStarts = []
+                    }
+                }
+                i += 1
             } else {
-                let next = result[1].text.replacingOccurrences(of: "\n", with: " ")
-                result[1].text = wrap(plain + " " + next, width: maxChars / 2)
-                result[1].start = result[0].start
+                let next = flat(result[1].text)
+                if fits(plain + " " + next) {
+                    result[1].text = wrap(plain + " " + next, width: width)
+                    result[1].start = result[0].start
+                    result[1].wordStarts = result[0].wordStarts + result[1].wordStarts
+                    result.remove(at: 0)
+                    continue
+                }
+                var nextWords = next.split(separator: " ").map(String.init)
+                if nextWords.count >= 3 {
+                    let moved = nextWords.removeFirst()
+                    let aligned = result[1].wordStarts.count == nextWords.count + 1
+                    result[0].text = wrap(plain + " " + moved, width: width)
+                    result[1].text = wrap(nextWords.joined(separator: " "), width: width)
+                    if aligned {
+                        result[0].wordStarts.append(result[1].wordStarts.removeFirst())
+                        if let t = result[1].wordStarts.first {
+                            result[0].end = t
+                            result[1].start = t
+                        }
+                    } else {
+                        result[0].wordStarts = []
+                        result[1].wordStarts = []
+                    }
+                }
+                i += 1
             }
-            result.remove(at: i)
         }
 
         // Keep cues from overlapping.
@@ -94,6 +148,29 @@ enum CueBuilder {
             result[i].end = result[i + 1].start
         }
         return result
+    }
+
+    /// The start time of each whitespace-separated word in a run of timed pieces.
+    static func wordStartTimes(_ pieces: [TimedWord], fallback: Double) -> [Double] {
+        var runStarts: [(offset: Int, time: Double?)] = []
+        var position = 0
+        for piece in pieces {
+            runStarts.append((position, piece.start))
+            position += piece.text.count
+        }
+        let joined = pieces.map(\.text).joined()
+        var times: [Double] = []
+        var inWord = false
+        var last = fallback
+        for (offset, character) in joined.enumerated() {
+            if character.isWhitespace { inWord = false; continue }
+            if !inWord {
+                inWord = true
+                if let t = runStarts.last(where: { $0.offset <= offset })?.time { last = t }
+                times.append(last)
+            }
+        }
+        return times
     }
 
     /// Word-wraps text into lines no longer than `width` characters (joined by newlines).

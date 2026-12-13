@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct ControlView: View {
     @EnvironmentObject var engine: CaptionEngine
@@ -25,7 +26,14 @@ struct ControlView: View {
                 .padding(10)
         }
         .frame(minWidth: 420, minHeight: 600)
-        .onAppear { openWindow(id: "output") }
+        .onAppear {
+            openWindow(id: "output")
+            // Keep the settings window in front of the caption output.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                NSApp.windows.first { $0.title == "Live Captions" }?.makeKeyAndOrderFront(nil)
+                NSApp.activate()
+            }
+        }
     }
 
     // MARK: Sections
@@ -44,6 +52,16 @@ struct ControlView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(engine.isRunning ? .red : .accentColor)
                 .keyboardShortcut(.return, modifiers: [.command])
+
+                Button {
+                    engine.toggleCheck()
+                } label: {
+                    Label(engine.isChecking ? "Stop Checking" : "Check Input",
+                          systemImage: engine.isChecking ? "waveform.slash" : "waveform")
+                }
+                .controlSize(.large)
+                .disabled(engine.isRunning)
+                .help("Show the meter and allow Listen without captioning. Releases the input when stopped.")
             }
             Toggle("Hide captions on output", isOn: $engine.captionsHidden)
                 .keyboardShortcut("h", modifiers: [.command, .shift])
@@ -161,11 +179,24 @@ struct ControlView: View {
 
             HStack {
                 Text("Gain")
-                Slider(value: $engine.gain, in: 0.25...4)
-                Text(String(format: "%.1f×", engine.gain)).monospacedDigit().frame(width: 40)
+                Slider(value: Binding(get: { 20 * log10(max(engine.gain, 0.0001)) },
+                                      set: { engine.gain = pow(10, $0 / 20) }),
+                       in: -12...20)
+                Text(String(format: "%+.0f dB", 20 * log10(max(engine.gain, 0.0001))))
+                    .monospacedDigit().frame(width: 52, alignment: .trailing)
             }
 
-            LevelMeter(level: engine.level)
+            LevelMeter(monitor: engine.levelMonitor)
+            DelayReadout(monitor: engine.levelMonitor)
+
+            HStack {
+                Toggle("Listen", isOn: $engine.monitorOn)
+                    .help("Play the audio being captioned on this Mac's sound output. Use headphones to avoid feedback.")
+                Image(systemName: "speaker.fill").foregroundStyle(.secondary)
+                Slider(value: $engine.monitorVolume, in: 0...1)
+                    .disabled(!engine.monitorOn)
+                Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -220,21 +251,9 @@ struct ControlView: View {
 
     private var captionsSection: some View {
         Section {
-            if engine.cues.isEmpty {
-                Text("Captions will appear here as they're finalized. You can fix words here or edit the SRT afterward.")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach($engine.cues) { $cue in
-                    HStack(alignment: .top) {
-                        Text(SRT.timestamp(cue.start).prefix(8))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .frame(width: 62, alignment: .leading)
-                        TextField("", text: $cue.text, axis: .vertical)
-                            .textFieldStyle(.plain)
-                    }
-                }
-            }
+            Button("Open Caption Editor") { openWindow(id: "captions") }
+            Text("Edit words or times in the Caption Editor window, or the SRT afterward. Shift-Return splits a caption at the cursor; Shift-Delete joins it to the one above.")
+                .foregroundStyle(.secondary)
         } header: {
             HStack {
                 Text("Captions (\(engine.cues.count))")
@@ -245,14 +264,30 @@ struct ControlView: View {
                     .disabled(engine.cues.isEmpty)
             }
         } footer: {
-            Text("The SRT autosaves to Documents › Live Captions as you go. Timecodes start at 00:00:00 when you press Start.")
+            if let started = engine.sessionStartedAt {
+                Text("SRT 00:00:00 = \(started.formatted(date: .omitted, time: .standard)). For Timeshift Player, import with \"A time of day\" and enter this time. The SRT autosaves to Documents › Live Captions.")
+            } else {
+                Text("The SRT autosaves to Documents › Live Captions as you go. Timecodes start at 00:00:00 when you press Start.")
+            }
+        }
+    }
+}
+
+struct DelayReadout: View {
+    @ObservedObject var monitor: LevelMonitor
+    var body: some View {
+        if let text = monitor.delayText {
+            Text(text)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
         }
     }
 }
 
 struct LevelMeter: View {
-    let level: Float
+    @ObservedObject var monitor: LevelMonitor
     var body: some View {
+        let level = monitor.level
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(.quaternary)

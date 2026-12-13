@@ -65,3 +65,38 @@ enum AudioDevices {
         return value.takeRetainedValue() as String
     }
 }
+
+
+// MARK: - Input sources shown in the app (macOS audio devices + DeckLink direct)
+
+enum InputKind: Hashable {
+    case coreAudio(AudioDeviceID)
+    case deckLink(String)          // DeckLinkBridge device identifier
+}
+
+struct InputSource: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let inputChannels: Int
+    let kind: InputKind
+}
+
+extension AudioDevices {
+    /// DeckLink inputs read directly through Blackmagic's API first, then every macOS audio input.
+    static func allSources() -> [InputSource] {
+        var sources: [InputSource] = []
+        for device in DLDeckLink.devices() where device.supportsCapture {
+            let max = device.maxAudioChannels > 0 ? device.maxAudioChannels : 16
+            sources.append(InputSource(
+                id: "dl:" + device.identifier,
+                name: "\(device.name) — DeckLink direct",
+                inputChannels: DeckLinkAudioCapture.captureChannelCount(for: max),
+                kind: .deckLink(device.identifier)))
+        }
+        for device in inputDevices() {
+            sources.append(InputSource(id: "ca:\(device.id)", name: device.name,
+                                       inputChannels: device.inputChannels, kind: .coreAudio(device.id)))
+        }
+        return sources
+    }
+}

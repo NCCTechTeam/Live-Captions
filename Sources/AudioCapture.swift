@@ -28,6 +28,7 @@ nonisolated final class AudioCapture: @unchecked Sendable {
 
     var onBuffer: (@Sendable (AVAudioPCMBuffer) -> Void)?
     var onLevel: (@Sendable (Float) -> Void)?
+    var monitor: MonitorPlayer?
 
     func setGain(_ value: Float) { gain = value }
 
@@ -37,6 +38,7 @@ nonisolated final class AudioCapture: @unchecked Sendable {
         self.gain = gain
         self.targetFormat = targetFormat
 
+        inputInUse = true
         let input = engine.inputNode
         if let deviceID, let unit = input.audioUnit {
             var dev = deviceID
@@ -61,7 +63,13 @@ nonisolated final class AudioCapture: @unchecked Sendable {
         try engine.start()
     }
 
+    /// Touching the input node makes macOS ask for microphone access, so stop() leaves it alone
+    /// unless this capture was actually used (e.g. not when a DeckLink direct input was).
+    private var inputInUse = false
+
     func stop() {
+        guard inputInUse else { return }
+        inputInUse = false
         engine.inputNode.removeTap(onBus: 0)
         if engine.isRunning { engine.stop() }
         engine.reset()
@@ -98,6 +106,7 @@ nonisolated final class AudioCapture: @unchecked Sendable {
             }
         }
         onLevel?(sqrt(sumSquares / Float(frames)))
+        monitor?.push(dst, count: frames, sampleRate: mono.sampleRate)
 
         // Resample / convert to the speech engine's preferred format.
         let capacity = AVAudioFrameCount(Double(frames) * target.sampleRate / mono.sampleRate) + 64

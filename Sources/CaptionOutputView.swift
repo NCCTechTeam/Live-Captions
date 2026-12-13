@@ -4,6 +4,7 @@ import SwiftUI
 /// or drag it to a second display that feeds your switcher, then key out the background.
 struct CaptionOutputView: View {
     @EnvironmentObject var engine: CaptionEngine
+    @ObservedObject var display: CaptionDisplay
 
     var body: some View {
         GeometryReader { geo in
@@ -11,9 +12,9 @@ struct CaptionOutputView: View {
             ZStack(alignment: .bottom) {
                 engine.style.key.color
 
-                if !engine.captionsHidden && !engine.displayLines.isEmpty {
+                if !engine.captionsHidden && !display.lines.isEmpty {
                     VStack(alignment: .leading, spacing: 6 * scale) {
-                        ForEach(Array(engine.displayLines.enumerated()), id: \.offset) { _, line in
+                        ForEach(Array(display.lines.enumerated()), id: \.offset) { _, line in
                             Text(line)
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
@@ -27,7 +28,7 @@ struct CaptionOutputView: View {
                         engine.style.boxColor.opacity(engine.style.boxOpacity),
                         in: RoundedRectangle(cornerRadius: 10 * scale))
                     .padding(.bottom, geo.size.height * engine.style.bottomMargin)
-                    .animation(.easeOut(duration: 0.15), value: engine.displayLines)
+                    .animation(.easeOut(duration: 0.15), value: display.lines)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)

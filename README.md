@@ -11,13 +11,13 @@ Real-time lower-third captions from a live audio feed, using Apple's on-device s
 
 ## Download
 
-Grab the latest **LiveCaptions.zip** from the [Releases](../../releases) page, unzip it, and drag **LiveCaptions** into Applications. Requires macOS 26.
+Grab the latest **Live Captions.zip** from the [Releases](../../releases) page, unzip it, and drag **Live Captions** into Applications. Requires macOS 26.
 
 The app isn't notarized by Apple, so macOS blocks it after download ("Apple could not verify…" or "damaged"). To fix that, move it to Applications and run these in Terminal:
 
 ```
-xattr -cr /Applications/LiveCaptions.app
-codesign --force --deep --sign - /Applications/LiveCaptions.app
+xattr -cr "/Applications/Live Captions.app"
+codesign --force --deep --sign - "/Applications/Live Captions.app"
 ```
 
 You only need to do this once per Mac.
@@ -34,8 +34,8 @@ That compiles the app, adds the icon, installs it in Applications and opens it.
 
 ## Using it at the event
 
-1. Pick the **Device** and **Channel**. For Dante, install Dante Virtual Soundcard, route the speaker's mic to a DVS channel in Dante Controller, then choose "Dante Virtual Soundcard" and that channel here.
-2. Set **Gain** so the meter sits mostly in the green while they talk.
+1. Pick the **Device** and **Channel**. For a DeckLink or UltraStudio, choose the entry ending in **"— DeckLink direct"** for the input your SDI/HDMI signal is on. It reads the embedded audio straight from the card (Blackmagic Desktop Video must be installed), and needs that input to itself, so close any other app capturing it. For Dante, install Dante Virtual Soundcard, route the speaker's mic to a DVS channel in Dante Controller, then choose "Dante Virtual Soundcard" and that channel here.
+2. Press **Check Input** to see the meter (and use **Listen**) before captioning starts, then set **Gain** so the meter sits mostly in the green while they talk. Checking holds the input like captioning does; press **Stop Checking** to release it. To hear exactly what the captioner hears, turn on **Listen** (it plays on the Mac's current sound output, so use headphones).
 3. Type the speaker's name, organization, and any unusual words into **Names & special terms**.
 4. Press **Start Captioning** (⌘↩). The first run downloads the language model.
 
@@ -59,6 +59,8 @@ Under **SRT playback**, choose **Load › Open SRT File…** (or use this sessio
 The app listens on port 8765 for commands like `/toggle`, `/play`, `/pause` and `/hide`, over HTTP or plain TCP. See **COMPANION.md** for Bitfocus Companion setup and the full command list.
 
 ## Polishing the SRT
+
+You can fix captions while it runs in the **Caption Editor** window (open it from the Captions section). Click a caption's words to edit them, or its start or end time (type a new time and press Return). **Shift-Return** splits a caption at the word break by the cursor, dividing the time at that word. **Shift-Delete** joins a caption onto the one above, and the result covers both captions' times. Only the captions you touch change; later captions keep their timing.
 
 The SRT timecodes start at 00:00:00 when you press Start. If your recording started earlier or later, shift all subtitles by the difference in your editor (Premiere, Resolve, and Subtitle Edit all have a "shift" or "offset" option). Each cue is at most two 60-character lines.
 
