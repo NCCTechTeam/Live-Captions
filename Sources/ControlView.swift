@@ -3,6 +3,7 @@ import AppKit
 
 struct ControlView: View {
     @EnvironmentObject var engine: CaptionEngine
+    @EnvironmentObject var updater: Updater
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -15,6 +16,7 @@ struct ControlView: View {
                 lookSection
                 captionsSection
                 remoteSection
+                UpdatesSection(updater: updater)
             }
             .formStyle(.grouped)
 

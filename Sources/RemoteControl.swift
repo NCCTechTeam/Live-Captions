@@ -216,7 +216,9 @@ extension CaptionEngine {
             "cue": index.map { $0 + 1 } ?? 0,
             "cueCount": playbackCues.count,
             "text": displayLines.joined(separator: " "),
-            "file": playbackFileName ?? ""
+            "file": playbackFileName ?? "",
+            // Seconds the captions are behind the speaker while live captioning; 0 otherwise.
+            "delay": isRunning ? ((levelMonitor.latestDelay ?? 0) * 10).rounded() / 10 : 0
         ]
         if let error { state["error"] = error }
         guard let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]) else { return "{}" }

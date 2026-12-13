@@ -193,7 +193,7 @@ final class CaptionEngine: ObservableObject {
                         await self?.handle(result, arrived: arrived)
                     }
                 } catch {
-                    await MainActor.run { self?.status = "Transcription stopped: \(error.localizedDescription)" }
+                    await self?.transcriptionStopped(error.localizedDescription)
                 }
             }
 
@@ -342,6 +342,10 @@ final class CaptionEngine: ObservableObject {
 
     // MARK: - Results
 
+    private func transcriptionStopped(_ message: String) {
+        status = "Transcription stopped: \(message)"
+    }
+
     private func handle(_ result: SpeechTranscriber.Result, arrived: Date) {
         lastActivity = Date()
         if let start = sessionStartedAt {
@@ -475,13 +479,18 @@ final class LevelMonitor: ObservableObject {
         peak = 0
         level = 0
         delayText = nil
+        latestDelay = nil
     }
 
     /// e.g. "Delay 1.2 s (speech engine 1.1 s, screen 0.1 s)", updated twice a second.
     @Published private(set) var delayText: String?
     private var lastDelayPublish = Date.distantPast
 
+    /// Latest total caption delay in seconds while captioning (for remote status); nil otherwise.
+    private(set) var latestDelay: Double?
+
     func reportDelay(engine: Double, screen: Double) {
+        latestDelay = max(0, engine) + max(0, screen)
         let now = Date()
         guard now.timeIntervalSince(lastDelayPublish) >= 0.5 else { return }
         lastDelayPublish = now

@@ -3,11 +3,22 @@ import SwiftUI
 @main
 struct LiveCaptionsApp: App {
     @StateObject private var engine = CaptionEngine()
+    @StateObject private var updater = Updater()
 
     var body: some Scene {
         Window("Live Captions", id: "control") {
             ControlView()
                 .environmentObject(engine)
+                .environmentObject(updater)
+                .onAppear {
+                    updater.engine = engine
+                    updater.startAutomaticChecks()
+                }
+        }
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { Task { await updater.check(userInitiated: true) } }
+            }
         }
         .defaultSize(width: 460, height: 760)
 

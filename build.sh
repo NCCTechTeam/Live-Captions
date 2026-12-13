@@ -6,6 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 SRC="$(pwd)"
 
+# GitHub repository the app checks for updates, as "owner/repo" (leave empty to turn checking off).
+GITHUB_REPO="NCCTechTeam/Live-Captions"
+
 # Build outside OneDrive/iCloud: syncing can damage .app bundles mid-build.
 WORK="$HOME/Library/Caches/LiveCaptionsBuild"
 APP="$WORK/Live Captions.app"
@@ -58,8 +61,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleExecutable</key><string>LiveCaptions</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.3</string>
-  <key>CFBundleVersion</key><string>0.3</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1.0</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.video</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -68,6 +71,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+
+/usr/libexec/PlistBuddy -c "Add :LCUpdateRepository string $GITHUB_REPO" "$APP/Contents/Info.plist"
 
 cat > "$WORK/entitlements.plist" <<'ENT'
 <?xml version="1.0" encoding="UTF-8"?>

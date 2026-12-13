@@ -22,6 +22,12 @@ codesign --force --deep --sign - "/Applications/Live Captions.app"
 
 You only need to do this once per Mac.
 
+## Updating
+
+Live Captions checks GitHub for a new version once a day (you can turn this off under **Updates** in the settings window). You can also click **Check for Updates** there, or choose **Live Captions › Check for Updates…**. When a new version is found, click **Install and Restart**. The app downloads it, replaces itself and reopens, so the Terminal commands above aren't needed again. If captioning is running, it's stopped and the SRT is saved first.
+
+**Publishing an update:** raise the version in `build.sh`, build, then create a GitHub release whose tag is the new version (e.g. `v0.4`) and attach the **Live Captions.zip** that the build makes. Releases marked as drafts or pre-releases are ignored.
+
 ## Build from source
 
 You only need Apple's Command Line Tools (`xcode-select --install`), not the Xcode app. In Terminal:
@@ -56,7 +62,77 @@ Under **SRT playback**, choose **Load › Open SRT File…** (or use this sessio
 
 ## Remote control
 
-The app listens on port 8765 for commands like `/toggle`, `/play`, `/pause` and `/hide`, over HTTP or plain TCP. See **COMPANION.md** for Bitfocus Companion setup and the full command list.
+The app listens on port 8765 for commands over HTTP (or plain TCP). The address to use is shown in the app under **Remote control**.
+
+### Bitfocus Companion
+
+1. In Companion, go to **Connections** and add **Generic: HTTP Requests**.
+2. Set **Base URL** to the Mac's address and port, e.g. `http://192.168.1.50:8765`. Leave the other settings at their defaults.
+3. On each button, add a **GET** action and set **URI** to the full address with the command on the end, e.g. `http://192.168.1.50:8765/toggle`. (Entering only `/toggle` in URI may not work.)
+
+### Commands
+
+Commands starting with `/live/` control **live captioning** (the same as the Start/Stop Captioning button). The others control **SRT playback** (playing back a loaded caption file) and what shows on the output.
+
+**Live captioning**
+
+| Command | What it does |
+|---|---|
+| `/live/start` | Start live captioning (begins a new SRT) |
+| `/live/stop` | Stop live captioning and save the SRT |
+| `/live/toggle` | Start / stop live captioning |
+
+**SRT playback**
+
+| Command | What it does |
+|---|---|
+| `/toggle` | Play / pause SRT playback |
+| `/play` | Play SRT playback |
+| `/pause` | Pause SRT playback |
+| `/stop` | Stop playback and go back to the start |
+| `/restart` | Play from the top |
+| `/next` | Jump to the next caption |
+| `/prev` | Jump to the previous caption |
+| `/forward` or `/forward/10` | Skip ahead 5 seconds (or the number given) |
+| `/back` or `/back/10` | Skip back 5 seconds (or the number given) |
+| `/seek?t=00:01:30` or `/seek/90` | Jump to a time |
+| `/load?path=/Users/you/Captions.srt` | Load an SRT file for playback |
+
+**Output and status** (work in either mode)
+
+| Command | What it does |
+|---|---|
+| `/hide` | Hide captions on the output |
+| `/show` | Show captions on the output |
+| `/togglehide` | Hide / show captions on the output |
+| `/clear` | Clear the screen |
+| `/status` | Change nothing; just return the current state |
+
+### Button feedback
+
+Every command replies with the app's current state as JSON, for example:
+
+```json
+{"cue":45,"cueCount":468,"delay":1.2,"duration":1834.2,"file":"Keynote.srt","hidden":false,"live":true,"mode":"live","ok":true,"playing":false,"position":95.4,"text":"He's risen, just as he said.","timecode":"00:01:35"}
+```
+
+To light up buttons, make a Companion trigger that runs about once a second and sends a GET to `http://<Mac IP>:8765/status`, storing the reply in a custom variable (e.g. `lc_status`). Then add internal feedbacks to your buttons that check that variable:
+
+| Field | Values | Button idea |
+|---|---|---|
+| `live` | `true` / `false` | Red while live captioning is running |
+| `delay` | seconds behind the speaker (0 when not captioning) | Warn (e.g. flash) when over 3 seconds |
+| `hidden` | `true` / `false` | Amber when captions are hidden from the output |
+| `mode` | `live`, `playing`, `paused`, `idle` | A color per state on a status button |
+| `playing` | `true` / `false` | Lit Play/Pause button during SRT playback |
+| `timecode` | e.g. `00:12:34` | Show the playback position as button text |
+| `cue` / `cueCount` | e.g. `45` / `468` | "Caption 45 of 468" during playback |
+| `text` | the caption on screen | A small confidence monitor on a button |
+| `file` | e.g. `Keynote.srt` | Which SRT is loaded |
+
+For a yes/no check, testing whether the variable contains the text (e.g. `"live":true`) works in any Companion version. To show a value such as `timecode` or `delay` on a button, use Companion's expression functions to read that field from the JSON (the exact function depends on your Companion version).
+
+For plain TCP and troubleshooting, see **COMPANION.md**.
 
 ## Polishing the SRT
 
@@ -68,8 +144,7 @@ The SRT timecodes start at 00:00:00 when you press Start. If your recording star
 
 - Expect roughly 0.5–1.5 seconds of lag; words may change slightly as the engine refines them before they lock in.
 - Accuracy depends heavily on a clean feed. A direct mixer or Dante feed beats a room mic every time.
-- Settings reset each launch. Device and channel changes need a stop/start.
-- This was written without being compiled on a Mac, so you may hit a small compile error with Xcode's latest SDK. Paste the error back to me and I'll fix it.
+- The app remembers your input device, channel, Listen volume and control port between launches; the caption look settings (text size, lines, colors and so on) reset each time. Device and channel changes during captioning need a stop/start.
 
 ## License
 

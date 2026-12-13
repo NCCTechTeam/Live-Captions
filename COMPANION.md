@@ -8,7 +8,7 @@ The control port is open whenever the app is running. The app's **Remote control
 
 1. In Companion, go to **Connections**, add **Generic: HTTP Requests**.
 2. Set the **Base URL** to `http://<Mac IP>:8765` (use `http://127.0.0.1:8765` if Companion runs on the same Mac).
-3. Make a button and add the action **GET**, with the URL set to one of the commands below, e.g. `/toggle`.
+3. Make a button and add the action **GET**, with **URI** set to the full address plus one of the commands below, e.g. `http://<Mac IP>:8765/toggle`. (Entering only `/toggle` may not work.)
 
 ## Option B: Generic TCP
 
@@ -44,7 +44,7 @@ Commands aren't case-sensitive, and `/api/toggle` works too.
 Every command replies with the current state as JSON, for example:
 
 ```json
-{"cue":12,"cueCount":240,"duration":1834.2,"file":"Keynote.srt","hidden":false,"live":false,"mode":"playing","ok":true,"playing":true,"position":95.4,"text":"Thank you all for coming tonight","timecode":"00:01:35"}
+{"cue":12,"cueCount":240,"delay":0,"duration":1834.2,"file":"Keynote.srt","hidden":false,"live":false,"mode":"playing","ok":true,"playing":true,"position":95.4,"text":"Thank you all for coming tonight","timecode":"00:01:35"}
 ```
 
 ## Troubleshooting
