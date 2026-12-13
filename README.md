@@ -62,13 +62,13 @@ Under **SRT playback**, choose **Load › Open SRT File…** (or use this sessio
 
 ## Remote control
 
-The app listens on port 8765 for commands over HTTP (or plain TCP). The address to use is shown in the app under **Remote control**.
+The app listens on port 8766 for commands over HTTP (or plain TCP). The address to use is shown in the app under **Remote control**.
 
 ### Bitfocus Companion
 
 1. In Companion, go to **Connections** and add **Generic: HTTP Requests**.
-2. Set **Base URL** to the Mac's address and port, e.g. `http://192.168.1.50:8765`. Leave the other settings at their defaults.
-3. On each button, add a **GET** action and set **URI** to the full address with the command on the end, e.g. `http://192.168.1.50:8765/toggle`. (Entering only `/toggle` in URI may not work.)
+2. Set **Base URL** to the Mac's address and port, e.g. `http://192.168.1.50:8766`. Leave the other settings at their defaults.
+3. On each button, add a **GET** action and set **URI** to the full address with the command on the end, e.g. `http://192.168.1.50:8766/toggle`. (Entering only `/toggle` in URI may not work.)
 
 ### Commands
 
@@ -116,7 +116,7 @@ Every command replies with the app's current state as JSON, for example:
 {"cue":45,"cueCount":468,"delay":1.2,"duration":1834.2,"file":"Keynote.srt","hidden":false,"live":true,"mode":"live","ok":true,"playing":false,"position":95.4,"text":"He's risen, just as he said.","timecode":"00:01:35"}
 ```
 
-To light up buttons, make a Companion trigger that runs about once a second and sends a GET to `http://<Mac IP>:8765/status`, storing the reply in a custom variable (e.g. `lc_status`). Then add internal feedbacks to your buttons that check that variable:
+To light up buttons, make a Companion trigger that runs about once a second and sends a GET to `http://<Mac IP>:8766/status`, storing the reply in a custom variable (e.g. `lc_status`). Then add internal feedbacks to your buttons that check that variable:
 
 | Field | Values | Button idea |
 |---|---|---|

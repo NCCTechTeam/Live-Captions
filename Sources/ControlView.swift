@@ -139,7 +139,7 @@ struct ControlView: View {
         Section {
             HStack {
                 Text("Port")
-                TextField("8765", value: $engine.remotePort, format: .number.grouping(.never))
+                TextField("8766", value: $engine.remotePort, format: .number.grouping(.never))
                     .frame(width: 80)
                 Button("Apply") { engine.restartRemote() }
                 Spacer()

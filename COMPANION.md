@@ -1,18 +1,18 @@
 # Controlling Live Captions from Bitfocus Companion
 
-Live Captions has a built-in control port (default **8765**). You don't need a custom Companion module: the standard **Generic: HTTP Requests** or **Generic: TCP/UDP** module works.
+Live Captions has a built-in control port (default **8766**). You don't need a custom Companion module: the standard **Generic: HTTP Requests** or **Generic: TCP/UDP** module works.
 
-The control port is open whenever the app is running. The app's **Remote control** section shows this Mac's address, e.g. `http://192.168.1.50:8765/toggle`.
+The control port is open whenever the app is running. The app's **Remote control** section shows this Mac's address, e.g. `http://192.168.1.50:8766/toggle`.
 
 ## Option A: Generic HTTP (simplest)
 
 1. In Companion, go to **Connections**, add **Generic: HTTP Requests**.
-2. Set the **Base URL** to `http://<Mac IP>:8765` (use `http://127.0.0.1:8765` if Companion runs on the same Mac).
-3. Make a button and add the action **GET**, with **URI** set to the full address plus one of the commands below, e.g. `http://<Mac IP>:8765/toggle`. (Entering only `/toggle` may not work.)
+2. Set the **Base URL** to `http://<Mac IP>:8766` (use `http://127.0.0.1:8766` if Companion runs on the same Mac).
+3. Make a button and add the action **GET**, with **URI** set to the full address plus one of the commands below, e.g. `http://<Mac IP>:8766/toggle`. (Entering only `/toggle` may not work.)
 
 ## Option B: Generic TCP
 
-1. Add **Generic: TCP/UDP**, protocol **TCP**, host = the Mac's IP, port **8765**.
+1. Add **Generic: TCP/UDP**, protocol **TCP**, host = the Mac's IP, port **8766**.
 2. Button action: **Send Command**, e.g. `toggle`, with the line ending set to `\r\n` (or `\n`).
 
 ## Commands
@@ -50,5 +50,5 @@ Every command replies with the current state as JSON, for example:
 ## Troubleshooting
 
 - **Nothing happens from another computer:** macOS may have asked "Allow incoming network connections?" the first time Live Captions opened. Choose Allow, or turn it on in System Settings › Network › Firewall › Options.
-- **"Control port unavailable":** another app is using 8765. Change the port in the app, press Apply, and update Companion.
-- **Test without Companion:** open `http://127.0.0.1:8765/status` in a browser on the Mac.
+- **"Control port unavailable":** another app is using 8766. (Timeshift Recorder uses 8765, so the two can run on the same Mac.) Change the port in the app, press Apply, and update Companion.
+- **Test without Companion:** open `http://127.0.0.1:8766/status` in a browser on the Mac.

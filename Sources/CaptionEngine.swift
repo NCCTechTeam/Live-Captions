@@ -92,7 +92,23 @@ final class CaptionEngine: ObservableObject {
     var playbackDuration: Double { playbackCues.last?.end ?? 0 }
 
     // Network control for Bitfocus Companion etc. (see RemoteControl.swift)
-    @Published var remotePort: Int = UserDefaults.standard.object(forKey: "remotePort") as? Int ?? 8765
+    /// Default control port. 8766, not 8765, so it never collides with Timeshift Recorder on the same Mac.
+    static let defaultRemotePort = 8766
+    @Published var remotePort: Int = CaptionEngine.savedRemotePort()
+
+    /// Earlier versions defaulted to 8765 (Timeshift Recorder's port) and saved it; move those to 8766 once.
+    private static func savedRemotePort() -> Int {
+        let defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: "remotePort") as? Int
+        if !defaults.bool(forKey: "remotePortMovedFrom8765") {
+            defaults.set(true, forKey: "remotePortMovedFrom8765")
+            if saved == nil || saved == 8765 {
+                defaults.set(defaultRemotePort, forKey: "remotePort")
+                return defaultRemotePort
+            }
+        }
+        return saved ?? defaultRemotePort
+    }
     @Published var remoteStatus = "Starting…"
     let remote = RemoteControl()
 

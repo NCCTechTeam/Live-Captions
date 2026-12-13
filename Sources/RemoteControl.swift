@@ -4,7 +4,7 @@ import Network
 /// A small control server so Bitfocus Companion (or anything else) can drive the app.
 ///
 /// One port speaks two protocols:
-///  • HTTP  — e.g. GET http://<mac-ip>:8765/toggle   (Companion "Generic: HTTP Requests")
+///  • HTTP  — e.g. GET http://<mac-ip>:8766/toggle   (Companion "Generic: HTTP Requests")
 ///  • TCP   — send a line like "toggle\r\n"          (Companion "Generic: TCP/UDP")
 /// Every command replies with the current state as JSON.
 @MainActor
