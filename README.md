@@ -64,7 +64,17 @@ Under **SRT playback**, choose **Load › Open SRT File…** (or use this sessio
 
 The app listens on port 8766 for commands over HTTP (or plain TCP). The address to use is shown in the app under **Remote control**.
 
-### Bitfocus Companion
+### Bitfocus Companion: Live Captions module (easiest)
+
+The **companion-module** folder holds a Companion module for Live Captions, with plain-English actions ("Live captioning: Start / Stop", "Captions: Hide"), status lights and ready-made buttons. It needs Companion 5.
+
+1. In Live Captions, click **Download Companion Module…** under **Remote control** and save the file. (It's also attached to each GitHub release, or you can build it yourself: install Node.js 22+ from nodejs.org, then run `bash companion-module/build.sh`.)
+2. In Companion, go to **Modules › Import module package** and choose the .tgz.
+3. Go to **Connections**, add **Live Captions**, and enter the Mac's address and port (shown in the app under **Remote control**; use `127.0.0.1` if Companion runs on the same Mac).
+4. Open the **Presets** tab and drag the buttons you want onto a page. They light up on their own: red while captioning is live, amber when captions are hidden or falling behind, green while an SRT is playing.
+
+### Bitfocus Companion: Generic HTTP (no module needed)
+
 
 1. In Companion, go to **Connections** and add **Generic: HTTP Requests**.
 2. Set **Base URL** to the Mac's address and port, e.g. `http://192.168.1.50:8766`. Leave the other settings at their defaults.
