@@ -208,10 +208,20 @@ enum SRT {
     }
 
     static func render(_ cues: [CaptionCue]) -> String {
-        cues.enumerated().map { index, cue in
+        withoutOverlaps(cues).enumerated().map { index, cue in
             "\(index + 1)\n\(timestamp(cue.start)) --> \(timestamp(cue.end))\n\(cue.text)\n"
         }
         .joined(separator: "\n")
+    }
+
+    /// Sorts captions by start time and ends each one no later than the next begins.
+    /// Editors such as Premiere merge or drop captions that overlap on one track.
+    static func withoutOverlaps(_ cues: [CaptionCue]) -> [CaptionCue] {
+        var sorted = cues.sorted { $0.start < $1.start }
+        for i in sorted.indices.dropLast() where sorted[i].end > sorted[i + 1].start {
+            sorted[i].end = max(sorted[i].start + 0.04, sorted[i + 1].start)
+        }
+        return sorted
     }
 
     /// Reads SRT text (tolerates CRLF, a byte-order mark, stray spaces, missing numbers and <i>-style tags).

@@ -389,6 +389,10 @@ final class CaptionEngine: ObservableObject {
                                               fallbackStart: result.range.start.seconds,
                                               fallbackEnd: result.range.end.seconds,
                                               maxChars: style.maxCharsPerCue)
+                // The previous caption must end before this one starts (no overlaps).
+                if let first = newCues.first, let last = cues.indices.last, cues[last].end > first.start {
+                    cues[last].end = max(cues[last].start + 0.04, first.start)
+                }
                 cues.append(contentsOf: newCues)
                 finalizedTail = String((finalizedTail + " " + text).suffix(800))
             }

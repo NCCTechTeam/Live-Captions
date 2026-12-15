@@ -1,0 +1,12 @@
+# Build output
+LiveCaptions.app/
+Live Captions.app/
+build/
+*.zip
+
+# macOS
+.DS_Store
+
+# Companion module build output
+node_modules/
+*.tgz

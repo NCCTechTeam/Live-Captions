@@ -151,6 +151,14 @@ struct ControlView: View {
                     .font(.callout.monospaced())
                     .textSelection(.enabled)
             }
+            HStack {
+                Button("Download Companion Module…") { CompanionModule.save() }
+                    .help("Save the Live Captions module for Bitfocus Companion, ready to import.")
+                Spacer()
+            }
+            Text("In Companion, go to Modules › Import module package and choose the saved file. Then add a Live Captions connection and drag buttons from its Presets tab.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         } header: {
             Text("Remote control (Bitfocus Companion)")
         } footer: {
