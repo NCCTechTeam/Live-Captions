@@ -72,6 +72,7 @@ enum AudioDevices {
 enum InputKind: Hashable {
     case coreAudio(AudioDeviceID)
     case deckLink(String)          // DeckLinkBridge device identifier
+    case timeshiftPlayer           // what a Timeshift Player on this Mac is playing out
 }
 
 struct InputSource: Identifiable, Hashable {
@@ -85,6 +86,8 @@ extension AudioDevices {
     /// DeckLink inputs read directly through Blackmagic's API first, then every macOS audio input.
     static func allSources() -> [InputSource] {
         var sources: [InputSource] = []
+        sources.append(InputSource(id: "ts:player", name: "Timeshift Player (this Mac)",
+                                   inputChannels: TimeshiftAudioCapture.channelCount, kind: .timeshiftPlayer))
         for device in DLDeckLink.devices() where device.supportsCapture {
             let max = device.maxAudioChannels > 0 ? device.maxAudioChannels : 16
             sources.append(InputSource(

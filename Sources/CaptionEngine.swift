@@ -31,7 +31,7 @@ final class CaptionEngine: ObservableObject {
         }
     }
     @Published var gain: Double = 1 {
-        didSet { capture.setGain(Float(gain)); deckCapture.setGain(Float(gain)) }
+        didSet { capture.setGain(Float(gain)); deckCapture.setGain(Float(gain)); timeshiftCapture.setGain(Float(gain)) }
     }
     /// Input level lives in its own object so meter updates redraw only the meter, not the whole window.
     let levelMonitor = LevelMonitor()
@@ -77,6 +77,7 @@ final class CaptionEngine: ObservableObject {
 
     private let capture = AudioCapture()
     private let deckCapture = DeckLinkAudioCapture()
+    private let timeshiftCapture = TimeshiftAudioCapture()
     private var analyzer: SpeechAnalyzer?
     private var inputContinuation: AsyncStream<AnalyzerInput>.Continuation?
     private var resultsTask: Task<Void, Never>?
@@ -123,6 +124,7 @@ final class CaptionEngine: ObservableObject {
     init() {
         capture.monitor = monitorPlayer
         deckCapture.monitor = monitorPlayer
+        timeshiftCapture.monitor = monitorPlayer
         monitorPlayer.setVolume(Float(monitorVolume))
         refreshDevices()
         remote.engine = self
@@ -154,6 +156,7 @@ final class CaptionEngine: ObservableObject {
             let source = selectedDevice
             var usesDeckLink = false
             if case .deckLink = source?.kind { usesDeckLink = true }
+            if case .timeshiftPlayer = source?.kind { usesDeckLink = true }   // no microphone access needed
             if !usesDeckLink {
                 guard await AVCaptureDevice.requestAccess(for: .audio) else {
                     status = "Microphone access is off. Turn it on in System Settings → Privacy & Security → Microphone."
@@ -250,7 +253,7 @@ final class CaptionEngine: ObservableObject {
     func startCheck() async {
         guard !isRunning, !isChecking else { return }
         let source = selectedDevice
-        if case .deckLink = source?.kind {} else {
+        if case .deckLink = source?.kind {} else if case .timeshiftPlayer = source?.kind {} else {
             guard await AVCaptureDevice.requestAccess(for: .audio) else {
                 status = "Microphone access is off. Turn it on in System Settings → Privacy & Security → Microphone."
                 return
@@ -311,6 +314,21 @@ final class CaptionEngine: ObservableObject {
             }
             try deckCapture.start(identifier: identifier, channels: source?.inputChannels ?? 16,
                                   channel: selectedChannel, gain: Float(gain), targetFormat: format)
+        case .timeshiftPlayer:
+            timeshiftCapture.onBuffer = onBuffer
+            timeshiftCapture.onLevel = onLevel
+            timeshiftCapture.onStatus = { [weak self] message in
+                Task { @MainActor in
+                    guard let self, self.isRunning || self.isChecking else { return }
+                    if message == "Connected to Timeshift Player" {
+                        self.status = self.isRunning ? "Live — captioning \(sourceName)"
+                                                     : "Checking \(sourceName) (not captioning)"
+                    } else {
+                        self.status = "\(self.isRunning ? "Live" : "Checking") — \(message)"
+                    }
+                }
+            }
+            try timeshiftCapture.start(channel: selectedChannel, gain: Float(gain), targetFormat: format)
         case .coreAudio(let deviceID):
             capture.onBuffer = onBuffer
             capture.onLevel = onLevel
@@ -327,8 +345,10 @@ final class CaptionEngine: ObservableObject {
     private func stopCaptures() {
         capture.stop()
         deckCapture.stop()
+        timeshiftCapture.stop()
         capture.onBuffer = nil
         deckCapture.onBuffer = nil
+        timeshiftCapture.onBuffer = nil
         levelMonitor.reset()
     }
 
@@ -343,6 +363,7 @@ final class CaptionEngine: ObservableObject {
     private func teardown() async {
         capture.stop()
         deckCapture.stop()
+        timeshiftCapture.stop()
         clearTask?.cancel()
         inputContinuation?.finish()
         try? await analyzer?.finalizeAndFinishThroughEndOfInput()
