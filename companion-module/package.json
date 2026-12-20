@@ -1,11 +1,12 @@
 {
 	"name": "ncc-livecaptions",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"description": "Bitfocus Companion module for the Live Captions Mac app",
 	"main": "main.js",
-	"type": "module",
+	"type": "commonjs",
 	"scripts": {
-		"build": "companion-module-build"
+		"build": "companion-module-build",
+		"package": "companion-module-build"
 	},
 	"license": "MIT",
 	"repository": {
@@ -13,10 +14,10 @@
 		"url": "git+https://github.com/NCCTechTeam/Live-Captions.git"
 	},
 	"engines": {
-		"node": "^22.12"
+		"node": ">=22"
 	},
 	"dependencies": {
-		"@companion-module/base": "~2.1.0"
+		"@companion-module/base": "~1.12.0"
 	},
 	"devDependencies": {
 		"@companion-module/tools": "^2.7.1"

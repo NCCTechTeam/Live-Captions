@@ -1,4 +1,4 @@
-import { InstanceBase, InstanceStatus, combineRgb } from '@companion-module/base'
+const { InstanceBase, InstanceStatus, combineRgb, runEntrypoint } = require('@companion-module/base')
 
 /**
  * Companion module for the Live Captions Mac app.
@@ -30,7 +30,7 @@ const EMPTY_STATE = {
 	file: '',
 }
 
-export default class LiveCaptionsInstance extends InstanceBase {
+class LiveCaptionsInstance extends InstanceBase {
 	constructor(internal) {
 		super(internal)
 		this.state = { ...EMPTY_STATE }
@@ -44,8 +44,10 @@ export default class LiveCaptionsInstance extends InstanceBase {
 		this.config = config
 		this.setActionDefinitions(this.actionDefinitions())
 		this.setFeedbackDefinitions(this.feedbackDefinitions())
-		this.setVariableDefinitions(this.variableDefinitions())
-		this.setPresetDefinitions(...this.presetDefinitions())
+		this.setVariableDefinitions(
+			Object.entries(this.variableDefinitions()).map(([variableId, def]) => ({ variableId, name: def.name })),
+		)
+		this.setPresetDefinitions(this.presetDefinitions())
 		this.publishState()
 		this.startPolling()
 	}
@@ -191,7 +193,7 @@ export default class LiveCaptionsInstance extends InstanceBase {
 			caption_text: s.text,
 			file: s.file || '-',
 		})
-		this.checkAllFeedbacks()
+		this.checkFeedbacks()
 	}
 
 	// MARK: Actions
@@ -316,85 +318,73 @@ export default class LiveCaptionsInstance extends InstanceBase {
 	presetDefinitions() {
 		const v = (name) => `$(${this.label}:${name})`
 		const button = (name, text, actionId, feedbacks = [], options = {}, bgcolor = BLACK, size = '14') => ({
-			type: 'simple',
+			type: 'button',
+			category: 'Live Captions',
 			name,
 			style: { text, size, color: WHITE, bgcolor },
 			steps: [{ down: [{ actionId, options }], up: [] }],
 			feedbacks,
 		})
 		const display = (name, text, feedbacks = [], size = '14') => ({
-			type: 'simple',
+			type: 'button',
+			category: 'Live Captions',
 			name,
 			style: { text, size, color: WHITE, bgcolor: BLACK },
-			steps: [{ down: [], up: [] }],
+			steps: [],
 			feedbacks,
 		})
 		const fbStyle = (feedbackId, style, options = {}) => ({ feedbackId, options, style })
 
 		const presets = {
-			live_toggle: button('Start / Stop Captioning', `CAPTIONS\\n${v('status')}`, 'live_toggle', [
+			live_toggle: button('Start / Stop Captioning', `CAPTIONS\n${v('status')}`, 'live_toggle', [
 				fbStyle('is_live', { bgcolor: RED, color: WHITE }),
 				fbStyle('is_offline', { bgcolor: GREY, color: WHITE }),
 			]),
-			live_start: button('Start Captioning', 'START\\nCAPTIONS', 'live_start', [fbStyle('is_live', { bgcolor: RED, color: WHITE })]),
-			live_stop: button('Stop Captioning', 'STOP\\nCAPTIONS', 'live_stop'),
-			delay: display('Caption Delay', `DELAY\\n${v('delay')}`, [fbStyle('is_behind', { bgcolor: AMBER, color: BLACK }, { seconds: 3 })]),
+			live_start: button('Start Captioning', 'START\nCAPTIONS', 'live_start', [fbStyle('is_live', { bgcolor: RED, color: WHITE })]),
+			live_stop: button('Stop Captioning', 'STOP\nCAPTIONS', 'live_stop'),
+			delay: display('Caption Delay', `DELAY\n${v('delay')}`, [fbStyle('is_behind', { bgcolor: AMBER, color: BLACK }, { seconds: 3 })]),
 
-			output_toggle: button('Hide / Show Captions', `CAPTIONS\\n${v('hidden')}`, 'output_toggle', [
+			output_toggle: button('Hide / Show Captions', `CAPTIONS\n${v('hidden')}`, 'output_toggle', [
 				fbStyle('is_hidden', { bgcolor: AMBER, color: BLACK }),
 			]),
-			output_hide: button('Hide Captions', 'HIDE\\nCAPTIONS', 'output_hide', [fbStyle('is_hidden', { bgcolor: AMBER, color: BLACK })]),
-			output_show: button('Show Captions', 'SHOW\\nCAPTIONS', 'output_show'),
-			output_clear: button('Clear Screen', 'CLEAR\\nSCREEN', 'output_clear'),
+			output_hide: button('Hide Captions', 'HIDE\nCAPTIONS', 'output_hide', [fbStyle('is_hidden', { bgcolor: AMBER, color: BLACK })]),
+			output_show: button('Show Captions', 'SHOW\nCAPTIONS', 'output_show'),
+			output_clear: button('Clear Screen', 'CLEAR\nSCREEN', 'output_clear'),
 			caption_text: display('Caption on Screen', v('caption_text'), [], '7'),
 
-			play_toggle: button('Play / Pause', `PLAY /\\nPAUSE\\n${v('timecode')}`, 'play_toggle', [
+			play_toggle: button('Play / Pause', `PLAY /\nPAUSE\n${v('timecode')}`, 'play_toggle', [
 				fbStyle('is_playing', { bgcolor: GREEN, color: WHITE }),
 				fbStyle('is_paused', { bgcolor: BLUE, color: WHITE }),
 			]),
 			stop: button('Stop', 'STOP', 'stop'),
-			restart: button('Play from the Top', 'FROM\\nTOP', 'restart'),
-			previous: button('Previous Caption', 'PREV\\nCAPTION', 'previous'),
-			next: button('Next Caption', 'NEXT\\nCAPTION', 'next'),
-			back: button('Back 5 Seconds', 'BACK\\n5 SEC', 'back', [], { seconds: 5 }),
-			forward: button('Forward 5 Seconds', 'FWD\\n5 SEC', 'forward', [], { seconds: 5 }),
-			timecode: display('Playback Position', `${v('timecode')}\\n${v('caption_progress')}`),
+			restart: button('Play from the Top', 'FROM\nTOP', 'restart'),
+			previous: button('Previous Caption', 'PREV\nCAPTION', 'previous'),
+			next: button('Next Caption', 'NEXT\nCAPTION', 'next'),
+			back: button('Back 5 Seconds', 'BACK\n5 SEC', 'back', [], { seconds: 5 }),
+			forward: button('Forward 5 Seconds', 'FWD\n5 SEC', 'forward', [], { seconds: 5 }),
+			timecode: display('Playback Position', `${v('timecode')}\n${v('caption_progress')}`),
 
-			status: display('Connection Status', `LIVE CAPTIONS\\n${v('status')}`, [
+			status: display('Connection Status', `LIVE CAPTIONS\n${v('status')}`, [
 				fbStyle('is_offline', { bgcolor: GREY, color: WHITE }),
 			]),
 		}
 
-		const structure = [
-			{
-				id: 'live',
-				name: 'Live captioning',
-				description: 'Start and stop captioning the speaker.',
-				definitions: ['live_toggle', 'live_start', 'live_stop', 'delay'],
-			},
-			{
-				id: 'output',
-				name: 'Captions on screen',
-				description: 'Hide, show or clear what is on the caption output.',
-				definitions: ['output_toggle', 'output_hide', 'output_show', 'output_clear', 'caption_text'],
-			},
-			{
-				id: 'playback',
-				name: 'SRT playback',
-				description: 'Play back a loaded caption file.',
-				definitions: ['play_toggle', 'stop', 'restart', 'previous', 'next', 'back', 'forward', 'timecode'],
-			},
-			{
-				id: 'status',
-				name: 'Status',
-				definitions: ['status'],
-			},
-		]
-		return [structure, presets]
+		const sections = {
+			'Live captioning': ['live_toggle', 'live_start', 'live_stop', 'delay'],
+			'Captions on screen': ['output_toggle', 'output_hide', 'output_show', 'output_clear', 'caption_text'],
+			'SRT playback': ['play_toggle', 'stop', 'restart', 'previous', 'next', 'back', 'forward', 'timecode'],
+			Status: ['status'],
+		}
+		for (const [category, ids] of Object.entries(sections)) {
+			for (const id of ids) presets[id].category = category
+		}
+		return presets
 	}
 }
 
-export const UpgradeScripts = []
+const UpgradeScripts = []
+
+runEntrypoint(LiveCaptionsInstance, UpgradeScripts)
 
 function formatTime(seconds) {
 	const total = Math.max(0, Math.floor(Number(seconds) || 0))

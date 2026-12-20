@@ -1,14 +1,20 @@
 {
 	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
-	"type": "connection",
 	"id": "ncc-livecaptions",
 	"name": "Live Captions",
 	"shortname": "livecaptions",
 	"description": "Control the Live Captions Mac app: start and stop live captioning, hide or show captions, and play back SRT files.",
 	"manufacturer": "North Coast Church",
-	"products": ["Live Captions"],
-	"keywords": ["captions", "subtitles", "SRT", "lower third"],
-	"version": "1.0.0",
+	"products": [
+		"Live Captions"
+	],
+	"keywords": [
+		"captions",
+		"subtitles",
+		"SRT",
+		"lower third"
+	],
+	"version": "1.0.1",
 	"license": "MIT",
 	"repository": "git+https://github.com/NCCTechTeam/Live-Captions.git",
 	"bugs": "https://github.com/NCCTechTeam/Live-Captions/issues",

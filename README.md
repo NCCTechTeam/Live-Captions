@@ -66,7 +66,7 @@ The app listens on port 8766 for commands over HTTP (or plain TCP). The address 
 
 ### Bitfocus Companion: Live Captions module (easiest)
 
-The **companion-module** folder holds a Companion module for Live Captions, with plain-English actions ("Live captioning: Start / Stop", "Captions: Hide"), status lights and ready-made buttons. It needs Companion 5.
+The **companion-module** folder holds a Companion module for Live Captions, with plain-English actions ("Live captioning: Start / Stop", "Captions: Hide"), status lights and ready-made buttons. It works with Companion 4.0 and later, including Companion 5.
 
 1. In Live Captions, click **Download Companion Module…** under **Remote control** and save the file. (It's also attached to each GitHub release, or you can build it yourself: install Node.js 22+ from nodejs.org, then run `bash companion-module/build.sh`.)
 2. In Companion, go to **Modules › Import module package** and choose the .tgz.
